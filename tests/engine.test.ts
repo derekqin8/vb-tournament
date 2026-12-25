@@ -34,9 +34,10 @@ describe("planning", () => {
       expect(courtsUsed(p, nets, 4)).toBe(courts);
       expect(byesPerRound(p, nets, 4)).toBe(byes);
     });
-  it("warns when over a quarter sit out", () => {
+  it("warns when over a third sit out", () => {
     expect(tooManyByes(36, 2, 4)).toBe(true);
     expect(tooManyByes(26, 3, 4)).toBe(false);
+    expect(tooManyByes(36, 4, 3)).toBe(false);
   });
   it("knows the minimum ladder", () => {
     expect([2, 3, 4, 6].map(minLadderMatches)).toEqual([2, 3, 3, 4]);

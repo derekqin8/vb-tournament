@@ -18,9 +18,9 @@ export function byesPerRound(players: number, nets: number, teamSize: number): n
   return players - 2 * teamSize * courtsUsed(players, nets, teamSize);
 }
 
-/** More than a quarter of players sitting out every round. */
+/** More than a third of players sitting out every round. */
 export function tooManyByes(players: number, nets: number, teamSize: number): boolean {
-  return byesPerRound(players, nets, teamSize) / players > 0.25;
+  return byesPerRound(players, nets, teamSize) / players > 1 / 3;
 }
 
 /** Fewer matches than this and some top-pool players can never be separated. */

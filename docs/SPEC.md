@@ -60,7 +60,7 @@ Section 11 records the choices confirmed after the first draft.
 | 17 | 2 | 4 | 16 | 1 |
 | 36 | 2 | 4 | 16 | 20 |
 
-Setup shows this calculation live and warns when more than 25% of players would sit out each round, as in the last row. It suggests a larger team size or more nets.
+Setup shows this calculation live and warns when more than a third of players would sit out each round, as in the last row. It suggests a larger team size or more nets.
 
 Bye rules for sessions 1 and 2:
 
@@ -127,6 +127,8 @@ At 4v4 with exactly three matches, teams can be drawn so every player has a diff
 2. Average point differential per ladder match
 3. Final Elo, including ladder matches
 4. Shared placing
+
+Anyone who left for the day is placed after the players who stayed.
 
 The top pool's winner is the champion. Other pools name their own winners. Overall placings list everyone in pool 1, then pool 2, and so on.
 
@@ -314,7 +316,9 @@ Vercel suits the website, but it doesn't provide the long-lived connections live
 
 ### 6.2 Live updates
 
-The Realtime message contains no tournament data, only a signal that something changed. Pages then ask the server for whatever that viewer may see. This prevents standings leaking through the live channel. Pages also refresh every 30 seconds and when reopened, in case a signal is missed.
+The Realtime message contains no tournament data, only a signal that something changed. Pages then ask the server for whatever that viewer may see. This prevents standings leaking through the live channel. Pages also refresh by themselves and when reopened, in case a signal is missed.
+
+Admin screens currently refresh every 10 seconds, without Realtime. Realtime comes with the player pages.
 
 ### 6.3 Generating rounds
 
@@ -328,21 +332,14 @@ Each tournament stores a `format` name and its settings. The engine exposes a sm
 
 | Table | Main fields |
 |---|---|
-| `tournaments` | name, date, status, format, settings, version |
-| `tournament_admins` | tournament, email, user, role (owner or helper) |
-| `players` | tournament, display name, status (expected, checked in, away, withdrawn), checked in at, bye credit |
-| `player_links` | player, token, revoked at |
-| `pools` | tournament, rank, court |
-| `pool_players` | pool, player, is substitute |
-| `rounds` | tournament, stage, pool (ladder only), number, status, random seed, started at |
-| `matches` | round, court, status, score A, score B, ended by time, version |
-| `match_players` | match, player, side (A or B) |
-| `round_byes` | round, player, reason (rotation or not checked in) |
-| `forfeits` | match, missing player, substitute, confirmed by, time |
-| `score_events` | match, submitted by, old score, new score, time, conflict flag |
-| `ratings` | player, round, rating (can be rebuilt from matches) |
+| `tournaments` | name, date, format, state, version |
+| `tournament_admins` | tournament, email, role (owner or helper) |
+| `activity` | tournament, time, who, summary, command |
+| `player_links` (with the player pages) | tournament, player, token, revoked at |
 
-Starting a round and submitting a score each run in a single database transaction. Version numbers stop two admins or players from overwriting each other.
+`state` is one JSON document holding the settings, roster, rounds, scores, forfeits and pools. A tournament is small and every rule needs most of it at once, so one document is simpler than a dozen tables and can't end up half-updated. Records and ratings are always calculated from the scores, never stored.
+
+Every action is a named command, such as `startRound` or `score`, applied by one tested module. A save only succeeds if `version` hasn't moved on; otherwise the command is applied again to the newer state. The saved change and its line in `activity` are written together.
 
 ## 8. Security, privacy and reliability
 
@@ -353,7 +350,7 @@ Starting a round and submitting a score each run in a single database transactio
 - A link permits viewing that player's page, checking in, reporting a missing player in their match and scoring their matches, nothing else.
 - Browsers never query the database directly. Row-level security denies all direct access as a second safeguard.
 - Score and link endpoints are rate limited.
-- Admins sign in with Google and must be on the tournament's invite list. Email sign-in would need a separate mail service, because Supabase's built-in one sends only to project team members, at 2 messages per hour.
+- Admins sign in with Google and must be on the tournament's invite list. Only the addresses in the `ADMIN_EMAILS` setting can create tournaments. Email sign-in would need a separate mail service, because Supabase's built-in one sends only to project team members, at 2 messages per hour.
 
 **Privacy.** Only a display name is stored for players. No phone numbers or email addresses are collected. Suggest first name and last initial.
 
