@@ -4,13 +4,14 @@ Status: format decisions confirmed · 2026-12-23
 
 A mobile-friendly website for running one-day volleyball tournaments in which individuals, not fixed teams, compete. Each player has a private page showing their next match and record. Admins configure and run the event from a separate area.
 
-Items marked **[default]** are choices I made that weren't covered in the interview. They can be changed during building without reworking the design. Section 11 records the choices confirmed after the first draft.
+Section 11 records the choices confirmed after the first draft.
 
 ## 1. Decisions
 
 | Topic | Decision |
 |---|---|
 | Size | 17-36 players, typically 2-4 nets |
+| Default event | 36 players, 4 nets, 3v3, with 5 / 4 / 3 rounds (about 5 hours 20 minutes) |
 | Teams | Reshuffled after every match |
 | Ranking | Elo-style rating; everyone starts equal at each tournament |
 | Session 1 | Random teams, all courts in sync |
@@ -64,7 +65,7 @@ Setup shows this calculation live and warns when more than 25% of players would 
 Bye rules for sessions 1 and 2:
 
 1. Players with the fewest byes sit first.
-2. Nobody sits twice in a row if it can be avoided.
+2. Among those, whoever has just waited longest plays first. This works like a queue, so nobody waits more rounds in a row than the numbers force.
 3. Remaining choices are random.
 
 Rounds missed before check-in don't count as byes. On check-in, a player is credited with the group's median bye count, so they neither sit out immediately nor get extra playing time.
@@ -84,7 +85,7 @@ When time expires, finish the current rally and the leader wins. If the score is
 ### 2.4 Session 1: random mix
 
 - Round 1 is random.
-- Later rounds minimize repeat teammates first, then repeat opponents.
+- Later rounds minimize repeat teammates first, then repeat opponents. A past opponent can become a teammate straight away.
 - Ratings are not used to form teams.
 - The whole session is drafted in advance. Check-ins and roster changes update later rounds, as described in section 3.3.
 
@@ -99,7 +100,7 @@ When time expires, finish the current rally and the leader wins. If the score is
 **Forming pools.** Checked-in players are ranked by Elo after session 2 and split into one pool per court in use.
 
 - The top pool has exactly `2T` players, so everyone in it plays every match and records compare directly.
-- The remaining players are split as evenly as possible across the other pools, with byes rotating inside each pool.
+- The remaining players are split as evenly as possible across the other pools, with byes rotating inside each pool. Byes from sessions 1 and 2 carry over, so whoever has sat out least sits first.
 - With only one court in use, all checked-in players form a single pool.
 - Elo ties at a pool boundary are broken by win percentage, then average point differential, then a random draw.
 - To qualify for the top pool, a player must have played at least half of the session 1 and 2 rounds. Otherwise a late arrival, still near the starting rating of 1000, could be placed on very little evidence. If too few players qualify, the next highest-rated fill the pool.
@@ -141,7 +142,7 @@ margin     = 1 + 0.5 × min(point difference, 10) / 10
 change     = K × margin × (resultA - expectedA)
 ```
 
-Every player on A gains `change`, and every player on B loses the same amount. `K = 32` **[default]**. The margin factor (1.0 to 1.5) means a decisive win counts for more, but blowouts are capped.
+Every player on A gains `change`, and every player on B loses the same amount. `K = 32`. The margin factor (1.0 to 1.5) means a decisive win counts for more, but blowouts are capped.
 
 - All matches in a synced round are calculated from the ratings at the start of that round, so score-entry order doesn't matter.
 - Players on a bye keep their rating.
@@ -150,6 +151,10 @@ Every player on A gains `change`, and every player on B loses the same amount. `
 **Limitation:** a handful of matches gives only a rough individual rating, because teammates affect every result. Section 9 includes a simulation to measure this and tune `K` before the first event.
 
 ### 2.8 Planning the day
+
+**Default event:** 36 players, 4 nets, 3v3, with 5 / 4 / 3 rounds. 12 players sit out each round, so everyone plays exactly 6 games before the ladder. Ladder pools are 6, 10, 10 and 10. Over the day, players get 7-9 games and share a court with about 26 different people.
+
+For other setups, the app suggests a plan from the time available.
 
 The admin enters total time and break time. The default is two 10-minute breaks.
 
@@ -313,7 +318,7 @@ The Realtime message contains no tournament data, only a signal that something c
 
 ### 6.3 Generating rounds
 
-Schedules are found by trying many random arrangements, improving each with player swaps, and keeping the lowest-penalty result. Repeat teammates carry the largest penalty, then repeat opponents. In session 2, uneven team ratings are also penalized. The random seed is saved so any draw can be reproduced.
+Schedules are found by trying many random arrangements, improving each with player swaps, and keeping the lowest-penalty result. Repeat teammates carry the largest penalty, then repeat opponents. A past opponent becoming a teammate, or the reverse, is fine. In session 2, uneven team ratings are also penalized. The random seed is saved so any draw can be reproduced.
 
 ### 6.4 Adding formats later
 
@@ -372,7 +377,7 @@ Vercel's free Hobby plan has ample capacity. If you charge entry fees, check whe
 
 - No player is in two matches at once.
 - Team sizes are always equal.
-- With everyone checked in and no roster changes, bye counts differ by at most one within each session.
+- With everyone checked in and no roster changes, games played differ by at most one across sessions 1 and 2, and nobody waits longer than `ceil(P / players on court) - 1` rounds in a row.
 - No round starts with a player who isn't checked in.
 - An expected player is never drafted into a spot while a checked-in player sits out.
 - A substitute is always checked in and not already playing.
@@ -381,7 +386,7 @@ Vercel's free Hobby plan has ample capacity. If you charge entry fees, check whe
 - A three-match 4v4 top pool always produces exactly one 3-0 player.
 - Correcting a score gives the same ratings as entering it correctly at first.
 
-**Simulation.** Give simulated players hidden skill levels, run thousands of tournaments, and measure how often the strongest players reach the top pool. Use this to set `K` and compare Elo with simple win percentage. If Elo isn't clearly better, reconsider it, since win percentage is easier to explain.
+**Simulation.** Give simulated players hidden skill levels, run thousands of tournaments, and measure how often the strongest players reach the top pool. The first run (2,000 events per setup) found no meaningful difference between `K` values from 16 to 128, or between Elo and win percentage. Decision: keep Elo with `K = 32`.
 
 **App tests**
 

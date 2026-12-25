@@ -1,0 +1,20 @@
+{
+  "name": "vb-tournament",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "simulate": "tsx src/sim/run.ts",
+    "simulate:schedule": "tsx src/sim/schedule.ts",
+    "simulate:mixing": "tsx src/sim/mixing.ts",
+    "simulate:accuracy": "tsx src/sim/accuracy.ts",
+    "simulate:formats": "tsx src/sim/formats.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
