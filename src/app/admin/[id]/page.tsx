@@ -2,12 +2,13 @@ import Link from "next/link";
 import { Cmd } from "../../../components/command";
 import { Court } from "../../../components/court";
 import { AddToPool, ScoreForm, StandIn, SwapPlayers, SwapPools } from "../../../components/live-forms";
-import { Timer } from "../../../components/timer";
+import { Expected, Timer } from "../../../components/timer";
 import { courtsUsed, tooManyByes } from "../../../engine";
 import { requireTournament } from "../../../server/auth";
 import { currentRatings, nextDraft, onCourt, poolsOutOfDate, poolStandings, proposeSubs, subCandidates } from "../../../tournament/commands";
 import { roundName } from "../../../tournament/describe";
 import type { LiveRound, TournamentState } from "../../../tournament/state";
+import { afterRound, expectedTime } from "../../../tournament/times";
 
 type P = { id: string; s: TournamentState };
 const namer = (s: TournamentState) => {
@@ -46,6 +47,7 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
     return (
       <section>
         <h1>Check-in is open</h1>
+        <Expected time={expectedTime(s, { stage: "session1", number: 1 }, Date.now())} />
         {counts}
         {courts > 0
           ? <p>With who's here now: {courts} {courts === 1 ? "court" : "courts"}, {here - courts * 2 * teamSize} sitting out each round.
@@ -72,7 +74,12 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
             <p>The next round appears once {2 * s.settings.teamSize} players are available.</p>
           </section>
         )}
-      {active && !next && s.stage === "session2" && <p className="muted">The next round is drawn when these scores are in.</p>}
+      {active && !next && (
+        <>
+          {s.stage === "session2" && active.number < s.settings.rounds.session2 && <p className="muted">The next round is drawn when these scores are in.</p>}
+          <Expected time={expectedTime(s, afterRound(s, active), Date.now())} />
+        </>
+      )}
     </>
   );
 }
@@ -122,6 +129,7 @@ function NextRound({ id, s, r, waiting, counts }: P & { r: LiveRound; waiting: b
   return (
     <section className={waiting ? "later" : undefined}>
       <h2>{waiting ? "Up next: " : ""}{roundName(r)} <span className="of">of {s.settings.rounds[r.stage]}</span></h2>
+      <Expected time={expectedTime(s, r, Date.now())} />
       {!waiting && counts}
       <div className="courts"><Match id={id} s={s} r={r} scoring={false} /></div>
       <SittingOut names={r.byes.map((b) => name(b.playerId))} />
@@ -162,6 +170,7 @@ function PoolReview({ id, s, counts }: P & { counts: React.ReactNode }) {
   return (
     <section>
       <h1>Check the pools</h1>
+      <Expected time={expectedTime(s, { stage: "ladder", number: 1 }, Date.now())} />
       <p>Everyone starts the ladder at 0-0. The best record in pool 1 wins the tournament.</p>
       {counts}
       {poolsOutOfDate(s) && (

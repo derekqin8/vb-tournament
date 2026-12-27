@@ -158,7 +158,7 @@ Every player on A gains `change`, and every player on B loses the same amount. `
 
 For other setups, the app suggests a plan from the time available.
 
-The admin enters total time and break time. The default is two 10-minute breaks.
+The admin enters a start time, total time and break time. The default is two 10-minute breaks: half the break time goes before session 2 and half before the ladder. Before play, each round's time is counted from the start time. Once a round has started, expected times follow the actual pace, and each ladder court follows its own. The start time is a time on the venue's clock and can't change after play starts.
 
 ```
 rounds = floor((total time - breaks) / (time cap + changeover))

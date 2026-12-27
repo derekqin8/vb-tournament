@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyCommand, currentRatings, nextDraft, onCourt, poolsOutOfDate, poolStandings, proposeSubs, sessionRounds, subCandidates, type Command } from "../src/tournament/commands";
+import { applyCommand, currentRatings, nextDraft, onCourt, poolsOutOfDate, poolStandings, proposeSubs, sessionRounds, settingsSchema, subCandidates, type Command } from "../src/tournament/commands";
 import { newTournament, type LiveRound, type TournamentState } from "../src/tournament/state";
+import { clockAfter, expectedTime } from "../src/tournament/times";
 
 const run = (s: TournamentState, ...cs: Command[]) => cs.reduce((x, c) => applyCommand(x, c, 1000), s);
 const names = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `Player ${from + i + 1}`);
@@ -248,5 +249,54 @@ describe("ladder", () => {
     expect(poolStandings(s, s.pools[3]).at(-1)!.playerId).toBe(leaver);
     expect(run(s, { type: "finish" }).stage).toBe("complete");
     check(s);
+  });
+});
+
+describe("expected times", () => {
+  const MIN = 60_000;
+  const at = (s: TournamentState, minutes: number, ...cs: Command[]) => cs.reduce((x, c) => applyCommand(x, c, minutes * MIN), s);
+  const begin = (s: TournamentState, minutes: number) => {
+    const r = nextDraft(s)!;
+    return at(s, minutes, { type: "startRound", roundId: r.id, rev: r.rev, subs: [] });
+  };
+  const drawn = (startTime?: string) => {
+    const s = setup();
+    return run(s, { type: "updateSettings", settings: { ...s.settings, startTime } }, { type: "startSession1" });
+  };
+
+  it("counts from the start time before play, with breaks between stages", () => {
+    const s = drawn("09:00");
+    const clock = (stage: "session1" | "session2" | "ladder", number: number) => expectedTime(s, { stage, number }, 0);
+    expect(clock("session1", 1)).toEqual({ clock: "9:00 AM" });
+    expect(clock("session1", 5)).toEqual({ clock: "10:40 AM" });
+    expect(clock("session2", 1)).toEqual({ clock: "11:15 AM" });
+    expect(clock("ladder", 1)).toEqual({ clock: "1:05 PM" });
+    expect(expectedTime(drawn(), { stage: "session1", number: 1 }, 0)).toBeUndefined();
+  });
+  it("writes midnight and noon correctly", () => {
+    expect([clockAfter("00:05", 0), clockAfter("11:30", 30), clockAfter("23:30", 45)]).toEqual(["12:05 AM", "12:00 PM", "12:15 AM"]);
+  });
+  it("follows the real pace once play begins, even without a start time", () => {
+    const s = begin(drawn(), 100);
+    expect(expectedTime(s, { stage: "session1", number: 2 }, 101 * MIN)).toEqual({ at: 125 * MIN });
+    expect(expectedTime(s, { stage: "session2", number: 1 }, 101 * MIN)).toEqual({ at: 235 * MIN });
+    // Ten minutes over: later rounds all move back, leaving time to change courts.
+    expect(expectedTime(s, { stage: "session1", number: 2 }, 130 * MIN)).toEqual({ at: 135 * MIN });
+    expect(expectedTime(s, { stage: "session2", number: 1 }, 130 * MIN)).toEqual({ at: 245 * MIN });
+  });
+  it("times each ladder court separately", () => {
+    let s = run(playSessions(drawn("09:00")), { type: "startLadder" });
+    const r = active(s).find((x) => x.pool === 2)!;
+    for (const m of r.matches) s = at(s, 10, { type: "score", roundId: r.id, court: m.court, a: 21, b: 10, timeExpired: false });
+    expect(expectedTime(s, { stage: "ladder", number: 3, pool: 2 }, 11 * MIN)).toEqual({ at: 35 * MIN });
+    expect(expectedTime(s, { stage: "ladder", number: 2, pool: 1 }, 11 * MIN)).toEqual({ at: 1000 + 25 * MIN });
+  });
+  it("keeps every draw when only the start time changes, and locks it once play starts", () => {
+    const s = drawn("09:00");
+    const change: Command = { type: "updateSettings", settings: { ...s.settings, startTime: "10:30" } };
+    expect(run(s, change).rounds).toEqual(s.rounds);
+    expect(() => run(begin(s, 1), change)).toThrow("start time can't change");
+    expect(settingsSchema.safeParse({ ...s.settings, startTime: "25:00" }).success).toBe(false);
+    expect(settingsSchema.safeParse(newTournament(1).settings).success).toBe(true);
   });
 });

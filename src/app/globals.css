@@ -80,6 +80,7 @@ legend { font: 700 1.25rem/1 var(--font-sign), sans-serif; padding-right: .75rem
 .score-row { display: grid; grid-template-columns: 4rem 1fr 4rem; gap: .5rem; }
 .score-row .btn { justify-content: center; padding-inline: .25rem; }
 .score-row input { width: 100%; text-align: center; font: 700 1.5rem/1 var(--font-sign), sans-serif; }
+.expected { font-size: 1.125rem; }
 .later { opacity: .85; }
 .timer { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; } .timer.up { color: var(--alert); }
 details { margin-top: .5rem; } summary { cursor: pointer; color: var(--action); font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }

@@ -3,20 +3,22 @@
 import { useState, type ReactNode } from "react";
 import { byesPerRound, courtsUsed, minLadderMatches, planDay, tooManyByes } from "../engine";
 import type { Settings } from "../tournament/state";
+import { clockAfter, plannedOffset } from "../tournament/times";
 import { Problem, useCommand } from "./command";
 import { Hint } from "./hint";
 
-type Path = Exclude<keyof Settings, "rounds"> | keyof Settings["rounds"];
+type Path = Exclude<keyof Settings, "rounds" | "startTime"> | keyof Settings["rounds"];
 
-const HINTS: Record<Path | "planned" | "hours", string> = {
+const HINTS: Record<Path | "startTime" | "planned" | "hours", string> = {
+  startTime: "When the first match begins, so have players arrive earlier to check in. Every other round is timed from this. Once play starts, expected times follow how the day is actually going, and this can't change.",
   nets: "Courts you can play on at once. More nets means fewer people sit out each round. It also sets the number of ladder pools, one per net. A net stays empty if there aren't enough players for a match on it.",
   teamSize: "3 means 3v3. Bigger teams mean fewer people sit out, but each player has less effect on the result. The top ladder pool is always two teams, so this sets its size too. It can't change once play starts.",
   planned: "Only used for the estimate below. Once there are names on the roster, it counts those instead.",
   target: "Points needed to win a match, leading by at least 2. A lower number makes matches shorter. It can't change once play starts.",
   cap: "The highest score a match can reach. The first team to get there wins, even by 1 point. Set it to the same number as Play to if you don't want win by 2. It can't change once play starts.",
-  timeCapMinutes: "Sets the countdown shown during matches. The app doesn't stop play. When time is up, the team ahead wins, and you tick “Time ran out” when entering the score. It also changes the time estimate.",
-  changeoverMinutes: "Time for players to find their next court. It only changes the time estimate and suggested rounds. The app doesn't time it.",
-  breakMinutes: "All the breaks in the day added together, such as lunch. It only changes the time estimate and suggested rounds. The app doesn't schedule breaks.",
+  timeCapMinutes: "Sets the countdown shown during matches. The app doesn't stop play. When time is up, the team ahead wins, and you tick “Time ran out” when entering the score. It also sets how far apart rounds are.",
+  changeoverMinutes: "Time between rounds for players to find their next court. It moves the expected time of every later round, and changes the suggested number of rounds.",
+  breakMinutes: "All the breaks in the day added together. Half goes before session 2 and half before the ladder, and later rounds are timed around them. It also changes the suggested number of rounds.",
   session1: "Rounds with random teams. More rounds means more games and fairer rankings, but a longer day.",
   session2: "Rounds with teams balanced by results so far, so matches should be closer. When they end, players are ranked and sorted into ladder pools.",
   ladder: "Matches on each court after players are sorted into pools by skill. These decide the final places, and the best record in the top pool wins the tournament. Bigger teams need more rounds to separate players.",
@@ -32,7 +34,7 @@ function Field({ name, label, children }: { name: keyof typeof HINTS; label: str
   );
 }
 
-export function SettingsForm({ id, settings, players: roster, mode }: { id: string; settings: Settings; players: number; mode: "all" | "some" | "none" }) {
+export function SettingsForm({ id, settings, players: roster, begun, mode }: { id: string; settings: Settings; players: number; begun: boolean; mode: "all" | "some" | "none" }) {
   const [s, setS] = useState(settings);
   const [planned, setPlanned] = useState(roster || 36);
   const [hours, setHours] = useState(5.5);
@@ -53,6 +55,7 @@ export function SettingsForm({ id, settings, players: roster, mode }: { id: stri
 
   const total = s.rounds.session1 + s.rounds.session2 + s.rounds.ladder;
   const minutes = total * (s.timeCapMinutes + s.changeoverMinutes) + s.breakMinutes;
+  const clock = (r: Parameters<typeof plannedOffset>[1]) => clockAfter(s.startTime!, plannedOffset(s, r));
   const courts = courtsUsed(planned, s.nets, s.teamSize);
   const off = byesPerRound(planned, s.nets, s.teamSize);
   const spots = (s.rounds.session1 + s.rounds.session2) * courts * 2 * s.teamSize;
@@ -67,9 +70,15 @@ export function SettingsForm({ id, settings, players: roster, mode }: { id: stri
           <input id="set-planned" aria-describedby="hint-planned" type="number" min={1} value={Number.isNaN(planned) ? "" : planned} disabled={roster > 0} onChange={(e) => setPlanned(e.target.valueAsNumber)} />
         </Field>
       </div></fieldset>
+      <fieldset><legend>Times</legend><div className="grid">
+        <Field name="startTime" label="Start time">
+          <input id="set-startTime" aria-describedby="hint-startTime" type="time" disabled={mode === "none" || begun} value={s.startTime ?? ""}
+            onChange={(e) => { setSaved(false); setS({ ...s, startTime: e.target.value || undefined }); }} />
+        </Field>
+        {field("changeoverMinutes", "Changeover (min)")}{field("breakMinutes", "Breaks in total (min)")}
+      </div></fieldset>
       <fieldset><legend>Matches</legend><div className="grid">
         {field("target", "Play to", true)}{field("cap", "Point cap", true)}{field("timeCapMinutes", "Time limit (min)")}
-        {field("changeoverMinutes", "Changeover (min)")}{field("breakMinutes", "Breaks in total (min)")}
       </div></fieldset>
       <fieldset><legend>Rounds</legend><div className="grid">
         {field("session1", "Session 1")}{field("session2", "Session 2")}{field("ladder", "Ladder")}
@@ -86,6 +95,9 @@ export function SettingsForm({ id, settings, players: roster, mode }: { id: stri
       {minutes > 0 && (
         <div className={courts && !tooManyByes(planned, s.nets, s.teamSize) ? "preview" : "preview warn"} aria-live="polite">
           <p><strong>{Math.floor(minutes / 60)}h {minutes % 60}m</strong> for {total} rounds</p>
+          {s.startTime
+            ? <p>Session 1 at <strong>{clock({ stage: "session1", number: 1 })}</strong>, session 2 at <strong>{clock({ stage: "session2", number: 1 })}</strong>, ladder at <strong>{clock({ stage: "ladder", number: 1 })}</strong>, finished by <strong>{clockAfter(s.startTime, minutes)}</strong></p>
+            : <p>Add a start time to see when each part of the day begins.</p>}
           {courts > 0 ? (
             <>
               <p><strong>{courts}</strong> {courts === 1 ? "court" : "courts"} in use, <strong>{off}</strong> of {planned} sitting out each round</p>

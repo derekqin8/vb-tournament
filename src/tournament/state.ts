@@ -3,6 +3,8 @@ import { DEFAULT_EVENT, type Forfeit, type Player, type Pool, type Round, type S
 export type EventStage = "setup" | "checkin" | "session1" | "session2" | "pool_review" | "ladder" | "complete";
 
 export interface Settings {
+  /** When the first round begins on the venue's clock, as "HH:MM". */
+  startTime?: string;
   nets: number;
   teamSize: number;
   target: number;

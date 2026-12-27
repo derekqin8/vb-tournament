@@ -14,6 +14,7 @@ const id = z.string().min(1).max(64);
 
 export const settingsSchema = z
   .object({
+    startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a valid start time.").optional(),
     nets: int(1, 12),
     teamSize: int(2, 6),
     target: int(5, 50),
@@ -278,9 +279,13 @@ export function applyCommand(before: TournamentState, c: Command, now: number): 
           need(!over || next.rounds[stage] === s.settings.rounds[stage], "Session 1 is already finished.");
         }
       }
+      need(next.startTime === s.settings.startTime || !started(s).length, "Play has started, so the start time can't change.");
       const redraw = next.nets !== s.settings.nets;
+      const { session1, session2 } = s.settings.rounds;
+      const resized = next.rounds.session1 !== session1 || next.rounds.session2 !== session2;
       s.settings = next;
-      refreshDrafts(s, !redraw);
+      // Players may have seen the later draws, so a change to times or the ladder leaves them alone.
+      if (redraw || resized) refreshDrafts(s, !redraw);
       settle(s);
       break;
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ExpectedTime } from "../tournament/times";
 
 export function Timer({ startedAt, minutes }: { startedAt: number; minutes: number }) {
   const [now, setNow] = useState<number>();
@@ -19,4 +20,10 @@ export function LocalTime({ at }: { at: string }) {
   const [text, setText] = useState("");
   useEffect(() => setText(new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })), [at]);
   return <time dateTime={at}>{text}</time>;
+}
+
+/** When a round should begin. Shows nothing if that isn't known. */
+export function Expected({ time }: { time?: ExpectedTime }) {
+  if (!time) return null;
+  return <p className="expected">Expected start: <strong>{"clock" in time ? time.clock : <LocalTime at={new Date(time.at).toISOString()} />}</strong></p>;
 }
