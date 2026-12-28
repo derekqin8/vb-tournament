@@ -38,4 +38,33 @@ describe("store", () => {
     await expect(store.runCommand(q, id, "owner@x.com", { type: "startLadder" }, 0)).rejects.toThrow();
     expect((await store.loadTournament(q, id, "owner@x.com"))?.version).toBe(4);
   });
+  it("gives each player a private link that can be replaced", async () => {
+    const people = async () => (await store.loadTournament(q, id, "owner@x.com"))!.state.players;
+    const [a, b] = await people();
+    expect(a.token).toMatch(/^[\w-]{22}$/);
+    expect(a.token).not.toBe(b.token);
+    expect((await store.loadByToken(q, a.token!))?.playerId).toBe(a.id);
+    expect(await store.loadByToken(q, "")).toBeUndefined();
+    expect(await store.loadByToken(q, "A".repeat(22))).toBeUndefined();
+    await store.runCommand(q, id, "owner@x.com", { type: "replaceLink", playerId: a.id }, 0);
+    expect(await store.loadByToken(q, a.token!)).toBeUndefined();
+    const [fresh, other] = await people();
+    expect((await store.loadByToken(q, fresh.token!))?.playerId).toBe(a.id);
+    expect(other.token).toBe(b.token);
+  });
+  it("lets a link act only for its own player, and keeps the link out of the history", async () => {
+    await store.runCommand(q, id, "owner@x.com", { type: "openCheckIn" }, 0);
+    const before = (await store.loadTournament(q, id, "owner@x.com"))!.state.players;
+    // Several people often check in at the same moment.
+    await Promise.all(before.map((p) => store.runPlayerCommand(q, p.token!, { type: "checkIn" }, 0)));
+    const t = (await store.loadTournament(q, id, "owner@x.com"))!;
+    expect(t.state.players.map((p) => p.status)).toEqual(before.map(() => "checked_in"));
+    const [latest] = await store.listActivity(q, id);
+    expect(latest.summary).toBe(`${latest.actor} checked in`);
+    const log = await q<{ command: unknown }>("select command from activity");
+    for (const p of before) expect(JSON.stringify(log)).not.toContain(p.token);
+    await expect(store.runPlayerCommand(q, "B".repeat(22), { type: "checkIn" }, 0)).rejects.toThrow("no longer works");
+    await store.runPlayerCommand(q, before[0].token!, { type: "checkIn" }, 0);
+    expect((await store.loadTournament(q, id, "owner@x.com"))!.version).toBe(t.version);
+  });
 });

@@ -1,6 +1,7 @@
 import type { Command } from "../tournament/commands";
 import { applyCommand, CommandError } from "../tournament/commands";
 import { describeCommand } from "../tournament/describe";
+import { applyPlayerCommand, type PlayerCommand } from "../tournament/player";
 import type { TournamentState } from "../tournament/state";
 import type { Query } from "./db";
 
@@ -37,20 +38,61 @@ export async function createTournament(
   return row.id;
 }
 
-/** Applies one admin action. If someone else got in first, tries again on their result. */
-export async function runCommand(q: Query, id: string, email: string, command: Command, now: number): Promise<void> {
-  for (let attempt = 0; attempt < 5; attempt++) {
+/** 128 random bits, short enough for an easy-to-scan QR code. */
+const newToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
+
+export interface PlayerLoaded { id: string; name: string; date: string; state: TournamentState; version: number; playerId: string }
+
+/** The tournament and player that a personal link belongs to. */
+export async function loadByToken(q: Query, token: string): Promise<PlayerLoaded | undefined> {
+  if (!/^[\w-]{22}$/.test(token)) return undefined;
+  const [row] = await q<Omit<PlayerLoaded, "playerId">>(
+    `select id, name, to_char(event_date, 'YYYY-MM-DD') as date, state, version from tournaments
+     where state->'players' @> jsonb_build_array(jsonb_build_object('token', $1::text))`, [token]);
+  const player = row?.state.players.find((p) => p.token === token);
+  return player && { ...row, playerId: player.id };
+}
+
+/** Applies one admin action. */
+export function runCommand(q: Query, id: string, email: string, command: Command, now: number): Promise<void> {
+  return save(q, async () => {
     const t = await loadTournament(q, id, email);
     if (!t) throw new CommandError("You don't have access to this tournament.");
-    const next = applyCommand(t.state, command, now);
+    const state = applyCommand(t.state, command, now);
+    return { t, state, actor: email, summary: describeCommand(t.state, state, command), command };
+  });
+}
+
+/** Applies one action from a player's own page. */
+export function runPlayerCommand(q: Query, token: string, command: PlayerCommand, now: number): Promise<void> {
+  return save(q, async () => {
+    const t = await loadByToken(q, token);
+    if (!t) throw new CommandError("This link no longer works. Ask the organizer for a new one.");
+    const change = applyPlayerCommand(t.state, t.playerId, command, now);
+    const actor = t.state.players.find((p) => p.id === t.playerId)!.name;
+    return change && { t, ...change, actor, command: { ...command, playerId: t.playerId } };
+  });
+}
+
+type Change = { t: { id: string; version: number }; state: TournamentState; actor: string; summary: string; command: { type: string } };
+
+/** Saves a change with its line of history. If someone else got in first, tries again on their result. */
+async function save(q: Query, attemptChange: () => Promise<Change | undefined>): Promise<void> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const change = await attemptChange();
+    if (!change) return;
+    const { t, state, actor, summary, command } = change;
+    for (const p of state.players) p.token ??= newToken();
     const saved = await q(
       `with t as (
          update tournaments set state = $1::text::jsonb, version = version + 1
          where id = $2 and version = $3 returning id
        ) insert into activity (tournament_id, actor, summary, command)
          select id, $4, $5, $6::text::jsonb from t returning tournament_id`,
-      [JSON.stringify(next), id, t.version, email, describeCommand(t.state, next, command), JSON.stringify(command)]);
+      [JSON.stringify(state), t.id, t.version, actor, summary, JSON.stringify(command)]);
     if (saved.length) return;
+    // Whole courts often send scores at the same moment.
+    await new Promise((done) => setTimeout(done, Math.random() * 40 * (attempt + 1)));
   }
   throw new CommandError("Someone else is making changes. Try again.");
 }

@@ -34,6 +34,9 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("addPlayers"), names: z.array(z.string().trim().min(1).max(40)).min(1).max(100) }),
   z.object({ type: z.literal("renamePlayer"), playerId: id, name: z.string().trim().min(1).max(40) }),
   z.object({ type: z.literal("removePlayer"), playerId: id }),
+  z.object({ type: z.literal("createLinks") }),
+  z.object({ type: z.literal("replaceLink"), playerId: id }),
+  z.object({ type: z.literal("dismissDispute"), roundId: id, court: int(1, 12) }),
   z.object({ type: z.literal("setStatus"), playerId: id, status: z.enum(["expected", "checked_in", "away", "withdrawn"]) }),
   z.object({ type: z.literal("openCheckIn") }),
   z.object({ type: z.literal("startSession1") }),
@@ -252,6 +255,10 @@ function setStatus(s: TournamentState, playerId: PlayerId, status: RosterPlayer[
 const matchOn = (r: LiveRound, court: number) =>
   r.matches.find((m) => m.court === court) ?? fail("That court isn't used in this round.");
 
+const dropDispute = (s: TournamentState, rid: string, court: number) => {
+  if (s.disputes) s.disputes = s.disputes.filter((d) => d.roundId !== rid || d.court !== court);
+};
+
 function closeRound(s: TournamentState, r: LiveRound): void {
   if (r.status === "active" && r.matches.every((m) => m.score || m.voided)) {
     r.status = "done";
@@ -310,6 +317,14 @@ export function applyCommand(before: TournamentState, c: Command, now: number): 
       player(s, c.playerId);
       need(early, "Play has started, so mark them as left for the day instead.");
       s.players = s.players.filter((p) => p.id !== c.playerId);
+      break;
+    case "createLinks":
+      break; // Saving fills in any link that is missing.
+    case "replaceLink":
+      delete player(s, c.playerId).token;
+      break;
+    case "dismissDispute":
+      dropDispute(s, c.roundId, c.court);
       break;
     case "setStatus":
       need(s.stage !== "setup", "Open check-in first.");
@@ -418,6 +433,7 @@ export function applyCommand(before: TournamentState, c: Command, now: number): 
       const m = matchOn(r, c.court);
       m.score = { a: c.a, b: c.b, ...(c.timeExpired ? { timeExpired: true } : {}) };
       delete m.voided;
+      dropDispute(s, r.id, c.court);
       closeRound(s, r);
       break;
     }
@@ -425,6 +441,7 @@ export function applyCommand(before: TournamentState, c: Command, now: number): 
       const r = round(s, c.roundId);
       need(r.status !== "draft", "That match hasn't started.");
       matchOn(r, c.court).voided = true;
+      dropDispute(s, r.id, c.court);
       closeRound(s, r);
       break;
     }

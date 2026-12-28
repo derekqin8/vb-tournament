@@ -27,6 +27,9 @@ export function describeCommand(before: TournamentState, after: TournamentState,
     case "renamePlayer": return `Renamed ${before.players.find((p) => p.id === c.playerId)?.name} to ${c.name}`;
     case "removePlayer": return `Removed ${name(c.playerId)}`;
     case "setStatus": return `${name(c.playerId)}: ${STATUS_NAMES[c.status].toLowerCase()}`;
+    case "createLinks": return "Created player links";
+    case "replaceLink": return `Replaced the link for ${name(c.playerId)}`;
+    case "dismissDispute": return `${where(c.roundId)}, court ${c.court}: kept the saved score`;
     case "openCheckIn": return "Opened check-in";
     case "startSession1": return "Drew session 1";
     case "redraw": return c.checkedInOnly ? "Redrew the next round with who's here" : "Redrew the next round";

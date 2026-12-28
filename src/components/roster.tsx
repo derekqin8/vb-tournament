@@ -3,9 +3,22 @@
 import { useState } from "react";
 import type { PlayerStatus } from "../engine";
 import { STATUS_NAMES } from "../tournament/describe";
-import { Problem, useCommand } from "./command";
+import { Cmd, Problem, useCommand } from "./command";
 
-type Row = { id: string; name: string; status: PlayerStatus };
+type Row = { id: string; name: string; status: PlayerStatus; link?: string };
+
+export const PrintButton = () => <button className="btn primary" onClick={() => window.print()}>Print</button>;
+
+function PersonalLink({ id, playerId, link }: { id: string; playerId: string; link: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="row">
+      <button className="btn" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true), () => window.prompt("Copy this link", link))}>{copied ? "Copied" : "Copy link"}</button>
+      <a className="btn quiet" href={link} target="_blank" rel="noreferrer">Open their page</a>
+      <Cmd id={id} command={{ type: "replaceLink", playerId }} confirm="Their current link and QR code will stop working.">Replace link</Cmd>
+    </div>
+  );
+}
 
 function PlayerRow({ id, p, canCheckIn, canRemove }: { id: string; p: Row; canCheckIn: boolean; canRemove: boolean }) {
   const { pending, error, send } = useCommand(id);
@@ -29,6 +42,7 @@ function PlayerRow({ id, p, canCheckIn, canRemove }: { id: string; p: Row; canCh
             <input aria-label="Name" value={name} maxLength={40} required onChange={(e) => setName(e.target.value)} />
             <button className="btn" disabled={pending || name === p.name}>Rename</button>
           </form>
+          {p.link && <PersonalLink key={p.link} id={id} playerId={p.id} link={p.link} />}
           {canRemove && <button className="btn danger" disabled={pending} onClick={() => send({ type: "removePlayer", playerId: p.id })}>Remove</button>}
         </div>
       )}

@@ -19,7 +19,7 @@ export default async function TournamentLayout({ children, params }: { children:
           <Tabs base={`/admin/${id}`} owner={t.role === "owner"} />
         </div>
       </header>
-      <AutoRefresh />
+      <AutoRefresh at={Date.now()} />
       <main className="page">{children}</main>
     </>
   );

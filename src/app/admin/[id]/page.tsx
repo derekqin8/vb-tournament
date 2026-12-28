@@ -23,6 +23,31 @@ const options = (s: TournamentState, ids: string[]) => {
 export default async function Live({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { state: s } = await requireTournament(id);
+  return <><Disputes id={id} s={s} /><Stage id={id} s={s} /></>;
+}
+
+/** Two players in the same match entered different scores. */
+function Disputes({ id, s }: P) {
+  const name = namer(s);
+  return s.disputes?.map((d) => {
+    const r = s.rounds.find((x) => x.id === d.roundId);
+    const m = r?.matches.find((x) => x.court === d.court);
+    if (!r || !m?.score) return null;
+    const line = (x: { a: number; b: number }) => `${m.teamA.map(name).join(", ")} ${x.a}, ${m.teamB.map(name).join(", ")} ${x.b}`;
+    return (
+      <div className="notice" key={`${d.roundId}-${d.court}`}>
+        <h3>Two scores for {roundName(r)}, court {d.court}</h3>
+        <p>Saved: {line(m.score)}<br />{name(d.playerId)} entered: {line(d)}</p>
+        <div className="row">
+          <Cmd id={id} command={{ type: "dismissDispute", roundId: d.roundId, court: d.court }}>Keep {`${m.score.a}-${m.score.b}`}</Cmd>
+          <Cmd id={id} command={{ type: "score", roundId: d.roundId, court: d.court, a: d.a, b: d.b, timeExpired: !!d.timeExpired }}>Change to {`${d.a}-${d.b}`}</Cmd>
+        </div>
+      </div>
+    );
+  });
+}
+
+function Stage({ id, s }: P) {
   const here = s.players.filter((p) => p.status === "checked_in").length;
   const counts = (
     <p className="count"><strong>{here}</strong> of {s.players.length} checked in{" "}

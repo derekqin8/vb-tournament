@@ -104,3 +104,25 @@ th, td { padding: .5rem .625rem; text-align: right; border-bottom: 1px solid var
 .left { text-align: left; }
 .court-card .btn.quiet { padding-inline: 0; }
 .row.between { margin-bottom: .5rem; } .list .row.between, .top .row.between, li.row.between { margin-bottom: 0; }
+
+.offline { position: sticky; top: 0; z-index: 3; max-width: none; margin: 0; padding: .625rem 1rem; background: var(--notice); border-bottom: 1px solid var(--notice-line); }
+.player-top { display: grid; padding-bottom: .75rem; color: #d5e0ee; }
+.now { background: var(--card); border: 1px solid var(--line); border-radius: .625rem; padding: 1rem; }
+.now.live { border: 2px solid var(--action); }
+.now h1 { font-size: 2.5rem; } .now .court-card { border: 0; padding: 0; } .now .court-card header { display: none; }
+.now-when { font-weight: 600; color: var(--action); }
+.court-label { margin: .375rem 0 0; font-size: .875rem; }
+.check-in { margin-top: 0; }
+.stats { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: 0; } .stats dt { color: var(--muted); font-size: .875rem; }
+.stats dd { margin: 0; font: 700 1.75rem/1.1 var(--font-sign), sans-serif; font-variant-numeric: tabular-nums; } .stats small { font-size: 1rem; color: var(--muted); }
+.timeline { list-style: none; margin: 0; padding: 0; } .timeline li { padding: .75rem 0; border-top: 1px solid var(--line); }
+.timeline p { margin: 0; } .timeline .row.between { margin-bottom: .125rem; } .timeline .notice { margin: .5rem 0; }
+.result { font-weight: 600; color: var(--ink); } .result.won { color: var(--win); }
+.score-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-bottom: .75rem; } .score-pair label { font-weight: 600; }
+.score-pair input { display: block; width: 100%; margin-top: .25rem; text-align: center; font: 700 2rem/1 var(--font-sign), sans-serif; min-height: 3.5rem; }
+.score .big { justify-content: center; } form.score .big { width: 100%; }
+.confirm { font-size: 1.25rem; font-weight: 600; } .btn.flush { padding-inline: 0; }
+.qr-sheet { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1rem; }
+.qr-sheet li { background: #fff; border: 1px dashed #8494a8; padding: .5rem; display: grid; justify-items: center; text-align: center; break-inside: avoid; overflow-wrap: anywhere; }
+.qr-sheet div { width: 100%; } .qr-sheet svg { display: block; width: 100%; height: auto; } .qr-sheet strong { font-size: 1.125rem; } .qr-sheet span { font-size: .75rem; color: var(--muted); }
+@media print { .top, .no-print, .offline { display: none; } body { background: #fff; } .page { max-width: none; padding: 0; } .qr-sheet { grid-template-columns: repeat(4, 1fr); gap: .25in; } }

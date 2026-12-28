@@ -17,6 +17,18 @@ export interface Settings {
 
 export interface RosterPlayer extends Player {
   name: string;
+  /** The secret in this player's personal link. The server fills it in when it saves. */
+  token?: string;
+}
+
+/** A score a player entered that doesn't match the one already saved. */
+export interface Dispute {
+  roundId: string;
+  court: number;
+  playerId: string;
+  a: number;
+  b: number;
+  timeExpired?: boolean;
 }
 
 export interface LiveRound extends Round {
@@ -33,6 +45,7 @@ export interface TournamentState {
   players: RosterPlayer[];
   rounds: LiveRound[];
   forfeits: Forfeit[];
+  disputes?: Dispute[];
   pools: Pool[];
   /** The pools as the app first formed them, to spot corrections that would change them. */
   autoPools: Pool[];

@@ -12,8 +12,8 @@ function Team({ side, won }: { side: Side; won: boolean }) {
 }
 
 /** A court seen from above: one team each side of the net. */
-export function Court({ court, a, b, score, voided, children }: {
-  court: number; a: Side; b: Side; score?: Score; voided?: boolean; children?: ReactNode;
+export function Court({ court, a, b, score, voided, label, children }: {
+  court: number; a: Side; b: Side; score?: Score; voided?: boolean; label?: string; children?: ReactNode;
 }) {
   const live = score && !voided;
   return (
@@ -27,6 +27,7 @@ export function Court({ court, a, b, score, voided, children }: {
         <Team side={a} won={!!live && score.a > score.b} />
         <Team side={b} won={!!live && score.b > score.a} />
       </div>
+      {label && <p className="muted court-label">{label}</p>}
       {children}
     </article>
   );

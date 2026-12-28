@@ -23,7 +23,8 @@ export function LocalTime({ at }: { at: string }) {
 }
 
 /** When a round should begin. Shows nothing if that isn't known. */
-export function Expected({ time }: { time?: ExpectedTime }) {
-  if (!time) return null;
-  return <p className="expected">Expected start: <strong>{"clock" in time ? time.clock : <LocalTime at={new Date(time.at).toISOString()} />}</strong></p>;
+export function Expected({ time, label = "Expected start:" }: { time?: ExpectedTime; label?: string }) {
+  return time ? <p className="expected">{label} <strong><When time={time} /></strong></p> : null;
 }
+
+export const When = ({ time }: { time: ExpectedTime }) => ("clock" in time ? time.clock : <LocalTime at={new Date(time.at).toISOString()} />);

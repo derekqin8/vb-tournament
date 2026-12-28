@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   // The embedded database (local development only) loads files from its own package folder.
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Keeps pages up and re-sends actions when a phone loses signal for a moment.
+  experimental: { useOffline: true },
   async headers() {
     return [{
       source: "/:path*",

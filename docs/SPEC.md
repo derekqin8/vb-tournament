@@ -318,7 +318,7 @@ Vercel suits the website, but it doesn't provide the long-lived connections live
 
 The Realtime message contains no tournament data, only a signal that something changed. Pages then ask the server for whatever that viewer may see. This prevents standings leaking through the live channel. Pages also refresh by themselves and when reopened, in case a signal is missed.
 
-Admin screens currently refresh every 10 seconds, without Realtime. Realtime comes with the player pages.
+For now, admin and player pages refresh every 10 seconds while they are on screen, without Realtime. Add Realtime if that proves too slow at an event.
 
 ### 6.3 Generating rounds
 
@@ -335,9 +335,8 @@ Each tournament stores a `format` name and its settings. The engine exposes a sm
 | `tournaments` | name, date, format, state, version |
 | `tournament_admins` | tournament, email, role (owner or helper) |
 | `activity` | tournament, time, who, summary, command |
-| `player_links` (with the player pages) | tournament, player, token, revoked at |
 
-`state` is one JSON document holding the settings, roster, rounds, scores, forfeits and pools. A tournament is small and every rule needs most of it at once, so one document is simpler than a dozen tables and can't end up half-updated. Records and ratings are always calculated from the scores, never stored.
+`state` is one JSON document holding the settings, roster with each player's link token, rounds, scores, forfeits and pools. A tournament is small and every rule needs most of it at once, so one document is simpler than a dozen tables and can't end up half-updated. Records and ratings are always calculated from the scores, never stored.
 
 Every action is a named command, such as `startRound` or `score`, applied by one tested module. A save only succeeds if `version` hasn't moved on; otherwise the command is applied again to the newer state. The saved change and its line in `activity` are written together.
 
@@ -347,14 +346,14 @@ Every action is a named command, such as `startRound` or `score`, applied by one
 
 - Player tokens are random and at least 128 bits. An admin can replace a leaked link.
 - Player pages are excluded from search engines and don't send their address to other sites.
-- A link permits viewing that player's page, checking in, reporting a missing player in their match and scoring their matches, nothing else.
+- A link permits viewing that player's page, checking in and scoring their matches, nothing else. Reporting a missing player from the player page isn't built yet; an admin does it on the Live screen.
 - Browsers never query the database directly. Row-level security denies all direct access as a second safeguard.
-- Score and link endpoints are rate limited.
+- Link tokens are too long to guess. Score and link endpoints are not rate limited yet.
 - Admins sign in with Google and must be on the tournament's invite list. Only the addresses in the `ADMIN_EMAILS` setting can create tournaments. Email sign-in would need a separate mail service, because Supabase's built-in one sends only to project team members, at 2 messages per hour.
 
 **Privacy.** Only a display name is stored for players. No phone numbers or email addresses are collected. Suggest first name and last initial.
 
-**Weak venue signal.** Score submissions are retried and are safe to repeat. The page keeps showing the last known match with a "Last updated" time. The admin can export the roster, schedule and results as CSV at any time, and print the current round for running on paper.
+**Weak venue signal.** Score submissions are retried and are safe to repeat. The page keeps showing the last known match with the time it is from. The admin can export the roster, schedule and results as CSV at any time, and print the current round for running on paper.
 
 **Hosting plans** (checked 2026-12-23)
 
